@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Acculon Command 05</title>
+    <style>
+        body {
+            background-color: #352879;
+            color: #70a4ff;
+            font-family: "Courier New", Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            font-size: 18px;
+        }
+        #output { white-space: pre-wrap; word-wrap: break-word; }
+        .input-line { display: flex; align-items: center; }
+        #user-input {
+            background: transparent;
+            border: none;
+            color: #70a4ff;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 18px;
+            outline: none;
+            flex-grow: 1;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body onclick="document.getElementById('user-input').focus()">
+
+<div id="output">====================================================
+   **** ACCULON COMMAND 05 OPERATING SYSTEM ****    
+   System Initialized. No floopy of HDD found. 💾          
+              Version 05.00005678942            
+====================================================
+
+TYPE 'HELP' FOR COMMANDS.
+READY.
+</div>
+<div class="input-line">
+    <span>&gt;</span>
+    <input type="text" id="user-input" autofocus autocomplete="off" spellcheck="false">
+</div>
+
+<script>
+    const out = document.getElementById('output');
+    const inp = document.getElementById('user-input');
+
+    // 64K Virtual RAM & CPU Registers
+    const ram = new Uint8Array(65536);
+    let reg = { acc: 0, x: 0, y: 0 };
+
+    // Virtual Disk
+    const disk = {
+        "KERNEL.SYS": "[BINARY SYSTEM KERNEL v5.2 - DO NOT MODIFY]",
+        "README.TXT": "WELCOME TO ACCULON COMMAND 05. TYPE HELP FOR COMMANDS.",
+        "DEMO.BAS": "10 PRINT \"ACCULON OS 05 ONLINE\"\n20 SYS 49152"
+    };
+
+    function print(text) {
+        out.textContent += text + "\n";
+        window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    inp.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            const raw = inp.value.trim();
+            inp.value = '';
+            print("> " + raw);
+            if (!raw) return;
+
+            const spaceIdx = raw.indexOf(' ');
+            const cmd = (spaceIdx === -1 ? raw : raw.slice(0, spaceIdx)).toUpperCase();
+            const args = spaceIdx === -1 ? '' : raw.slice(spaceIdx + 1).trim();
+
+            if (cmd === 'HELP') {
+                print("\n--- ACCULON COMMAND 05 MANUAL ---");
+                print("  HELP              : Display this command list");
+                print("  DIR / LIST        : Show files on virtual disk");
+                print("  LOAD <filename>   : Read a file from disk");
+                print("  SAVE <file> <txt> : Write a new file to disk");
+                print("  PEEK <addr>       : Read byte from RAM (0-65535)");
+                print("  POKE <addr> <val> : Write byte to RAM (0-255)");
+                print("  PRINT <expr>      : Print text or solve math (e.g. 12 * 4)");
+                print("  SYSINFO           : Show CPU registers and memory status");
+                print("  CLS               : Clear the screen\nREADY.");
+            } 
+            else if (cmd === 'CLS' || cmd === 'CLEAR') {
+                out.textContent = '';
+            }
+            else if (cmd === 'DIR' || cmd === 'LIST') {
+                print("\n0 \"ACCULON DISK 05 \" 05 2A");
+                let free = 664;
+                for (let f in disk) {
+                    let blocks = Math.floor(disk[f].length / 256) + 1;
+                    free -= blocks;
+                    print(`  ${String(blocks).padEnd(4)}  "${f.padEnd(15)}"  PRG`);
+                }
+                print(`${free} BLOCKS FREE.\nREADY.`);
+            } 
+            else if (cmd === 'LOAD') {
+                const fname = args.toUpperCase();
+                if (!fname) return print("?MISSING FILENAME ERROR\nREADY.");
+                print("SEARCHING FOR " + fname);
+                if (disk[fname] !== undefined) {
+                    print("LOADING...\nREADY.\n----------------------------------------");
+                    print(disk[fname]);
+                    print("----------------------------------------\nREADY.");
+                } else {
+                    print("?FILE NOT FOUND ERROR\nREADY.");
+                }
+            } 
+            else if (cmd === 'SAVE') {
+                const sp = args.indexOf(' ');
+                if (sp === -1) return print("?SYNTAX ERROR (USE: SAVE FILENAME TEXT)\nREADY.");
+                const fname = args.slice(0, sp).toUpperCase();
+                const content = args.slice(sp + 1);
+                disk[fname] = content;
+                print(`SAVING ${fname}...\nREADY.`);
+            } 
+            else if (cmd === 'PEEK') {
+                const addr = parseInt(args);
+                if (isNaN(addr) || addr < 0 || addr > 65535) return print("?ILLEGAL QUANTITY ERROR\nREADY.");
+                print(`ADDR ${addr} ($${addr.toString(16).toUpperCase().padStart(4,'0')}) = ${ram[addr]} ($${ram[addr].toString(16).toUpperCase().padStart(2,'0')})\nREADY.`);
+            } 
+            else if (cmd === 'POKE') {
+                const parts = args.split(/\s+/);
+                const addr = parseInt(parts[0]), val = parseInt(parts[1]);
+                if (parts.length < 2 || isNaN(addr) || isNaN(val) || addr < 0 || addr > 65535 || val < 0 || val > 255) {
+                    return print("?ILLEGAL QUANTITY ERROR\nREADY.");
+                }
+                ram[addr] = val;
+                reg.acc = val;
+                print("READY.");
+            } 
+            else if (cmd === 'PRINT' || cmd === '?') {
+                if (args.startsWith('"') && args.endsWith('"') && args.length >= 2) {
+                    print(args.slice(1, -1) + "\nREADY.");
+                } else {
+                    try {
+                        if (!/^[0-9+\-*/().\s]+$/.test(args)) throw "err";
+                        const res = Function('"use strict";return (' + args + ')')();
+                        reg.acc = res;
+                        print(" " + res + "\nREADY.");
+                    } catch {
+                        print("?SYNTAX ERROR\nREADY.");
+                    }
+                }
+            } 
+            else if (cmd === 'SYSINFO') {
+                print("\n--- ACCULON 05 HARDWARE DIAGNOSTICS ---");
+                print("  CPU ARCH  : ACC-6502 VIRTUAL CORE");
+                print(`  REGISTERS : ACC=$${reg.acc.toString(16).toUpperCase().padStart(2,'0')}  X=$00  Y=$00`);
+                print("  TOTAL RAM : 65536 BYTES");
+                print("  FREE RAM  : 38911 BYTES\nREADY.");
+            } 
+            else {
+                print("?SYNTAX ERROR\nREADY.");
+            }
+        }
+    });
+</script>
+</body>
+</html>
